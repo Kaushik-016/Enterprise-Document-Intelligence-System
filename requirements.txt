@@ -1,0 +1,9 @@
+flask
+flask-cors
+python-dotenv
+faiss-cpu
+sentence-transformers
+PyMuPDF
+langchain
+langchain-community
+tiktoken

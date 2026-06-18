@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Document Intelligence System</title>
+  <style>
+    /* ── Basic reset and layout ── */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      min-height: 100vh;
+    }
+    .container {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 720px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 22px; font-weight: 600; color: #1a1a2e; margin-bottom: 6px; }
+    .subtitle { color: #666; font-size: 14px; margin-bottom: 28px; }
+
+    /* ── Section cards ── */
+    .section {
+      background: #f8f9ff;
+      border: 1px solid #e0e4f0;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .section h2 { font-size: 15px; font-weight: 600; color: #333; margin-bottom: 12px; }
+
+    /* ── Upload area ── */
+    .upload-area {
+      border: 2px dashed #b0b8d8;
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .upload-area:hover { border-color: #5865f2; }
+    .upload-area input[type="file"] { display: none; }
+    .upload-area label { cursor: pointer; color: #5865f2; font-weight: 500; }
+    #file-name { font-size: 13px; color: #888; margin-top: 8px; }
+
+    /* ── Buttons ── */
+    button {
+      background: #5865f2;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-top: 12px;
+    }
+    button:hover { background: #4752c4; }
+    button:disabled { background: #aaa; cursor: not-allowed; }
+
+    /* ── Query input ── */
+    textarea {
+      width: 100%;
+      height: 90px;
+      border: 1px solid #d0d4e8;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: #5865f2; }
+
+    /* ── Status / Answer display ── */
+    .status {
+      font-size: 13px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .status.success { background: #e6faf0; color: #1a7a4a; }
+    .status.error   { background: #fdecea; color: #b71c1c; }
+    .status.loading { background: #eef0ff; color: #3949ab; }
+
+    .answer-box {
+      background: #f8f9ff;
+      border: 1px solid #e0e4f0;
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: #222;
+      margin-top: 16px;
+      white-space: pre-wrap;  /* preserves line breaks in the answer */
+    }
+    .answer-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #5865f2;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>📄 Document Intelligence System</h1>
+  <p class="subtitle">Upload a PDF and ask questions about its contents using AI</p>
+
+  <!-- ── SECTION 1: Upload ── -->
+  <div class="section">
+    <h2>Step 1: Upload a PDF document</h2>
+    <div class="upload-area" onclick="document.getElementById('pdf-input').click()">
+      <label>Click to choose a PDF file</label>
+      <input type="file" id="pdf-input" accept=".pdf" onchange="handleFileSelect(this)" />
+      <p id="file-name">No file selected</p>
+    </div>
+    <button id="upload-btn" onclick="uploadFile()" disabled>Upload and Process</button>
+    <div id="upload-status"></div>
+  </div>
+
+  <!-- ── SECTION 2: Query ── -->
+  <div class="section">
+    <h2>Step 2: Ask a question</h2>
+    <textarea id="question-input" placeholder="e.g. What are the main findings of this document?"></textarea>
+    <button id="query-btn" onclick="askQuestion()">Ask Question</button>
+    <div id="query-status"></div>
+    <div id="answer-container" style="display:none;">
+      <p class="answer-label">Answer</p>
+      <div class="answer-box" id="answer-text"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── The backend server URL ──
+  // Your Flask server runs on port 5000
+  const API_BASE = 'http://localhost:5000';
+
+  let selectedFile = null;
+
+  // Called when user picks a file
+  function handleFileSelect(input) {
+    selectedFile = input.files[0];
+    if (selectedFile) {
+      document.getElementById('file-name').textContent = selectedFile.name;
+      document.getElementById('upload-btn').disabled = false;
+    }
+  }
+
+  // Called when user clicks "Upload and Process"
+  async function uploadFile() {
+    if (!selectedFile) return;
+
+    setStatus('upload-status', 'Uploading and processing document... this may take a minute.', 'loading');
+    document.getElementById('upload-btn').disabled = true;
+
+    // FormData is how you send files via JavaScript to a server
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      // fetch() sends an HTTP request to the backend
+      // POST /upload with the PDF file attached
+      const response = await fetch(`${API_BASE}/upload`, {
+        method: 'POST',
+        body: formData   // No Content-Type header — browser sets it automatically for FormData
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        setStatus('upload-status',
+          `✅ Document processed! ${result.chunks_created} chunks indexed.`, 'success');
+      } else {
+        setStatus('upload-status', `❌ Error: ${result.error}`, 'error');
+      }
+    } catch (err) {
+      setStatus('upload-status', '❌ Could not connect to the server. Is Flask running?', 'error');
+    } finally {
+      document.getElementById('upload-btn').disabled = false;
+    }
+  }
+
+  // Called when user clicks "Ask Question"
+  async function askQuestion() {
+    const question = document.getElementById('question-input').value.trim();
+    if (!question) return;
+
+    setStatus('query-status', 'Searching document and generating answer...', 'loading');
+    document.getElementById('answer-container').style.display = 'none';
+    document.getElementById('query-btn').disabled = true;
+
+    try {
+      // POST /query with JSON body containing the question
+      const response = await fetch(`${API_BASE}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: question })
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        setStatus('query-status', '✅ Answer generated.', 'success');
+        document.getElementById('answer-text').textContent = result.answer;
+        document.getElementById('answer-container').style.display = 'block';
+      } else {
+        setStatus('query-status', `❌ Error: ${result.error}`, 'error');
+      }
+    } catch (err) {
+      setStatus('query-status', '❌ Could not connect to the server. Is Flask running?', 'error');
+    } finally {
+      document.getElementById('query-btn').disabled = false;
+    }
+  }
+
+  // Helper to show status messages
+  function setStatus(elementId, message, type) {
+    const el = document.getElementById(elementId);
+    el.className = `status ${type}`;
+    el.textContent = message;
+    el.style.display = 'block';
+  }
+</script>
+</body>
+</html>
