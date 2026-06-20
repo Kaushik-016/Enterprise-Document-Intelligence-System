@@ -15,7 +15,7 @@ An AI-powered document Q&A system using RAG (Retrieval-Augmented Generation). Up
 ---
 
 ## Project Structure
-
+```text
 ├── backend/
 │   ├── app.py           # Flask REST API
 │   └── rag_pipeline.py  # PDF processing, chunking, FAISS indexing
@@ -23,7 +23,7 @@ An AI-powered document Q&A system using RAG (Retrieval-Augmented Generation). Up
 │   └── index.html       # Web UI
 ├── requirements.txt
 └── .gitignore
-
+```
 ---
 
 ## How It Works
